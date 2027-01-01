@@ -2,11 +2,13 @@ package dev.hyperwin.app
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -523,7 +525,23 @@ class MainActivity : AppCompatActivity(), HomeScreen.Actions {
     private fun immersive(on: Boolean) {
         val controller = WindowCompat.getInsetsController(window, root)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        // The activity draws behind transparent system bars, and the default white icons are
+        // unreadable on the light Material 3 surfaces. Follow the theme that is actually applied
+        // (not the raw night configuration, which can change while this activity keeps its theme):
+        // dark icons on a light surface, light icons on a dark one. While Windows is showing, the
+        // bars are hidden and only appear transiently over the black guest view.
+        val value = TypedValue()
+        val lightTheme = theme.resolveAttribute(android.R.attr.isLightTheme, value, true) &&
+            value.data != 0
+        val lightBars = !on && lightTheme
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightBars
         if (on) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::root.isInitialized) immersive(screen == Screen.WINDOWS)
     }
 
     // ---- toolbar over Windows: a top grabber pill that expands into a centered semi-transparent modal ----
